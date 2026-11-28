@@ -1,5 +1,4 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
 import 'bootstrap/dist/css/bootstrap.min.css';
 import { api } from '../api';
 
@@ -22,12 +21,12 @@ const UserRegistration = () => {
   const [buscandoCep, setBuscandoCep] = useState(false);
   const [errors, setErrors] = useState({});
   const [submitted, setSubmitted] = useState(false);
+  const [successMessage, setSuccessMessage] = useState('');
   const [submitError, setSubmitError] = useState('');
   const [loading, setLoading] = useState(false);
   const [users, setUsers] = useState([]);
-  const [selectedUser, setSelectedUser] = useState(null);
+  const [editingUser, setEditingUser] = useState(null);
   const [loadingUsers, setLoadingUsers] = useState(true);
-  const navigate = useNavigate();
 
   const carregarUsuarios = () => {
     api.listarUsuarios()
@@ -87,14 +86,23 @@ const UserRegistration = () => {
       newErrors.email = 'Email inválido';
     }
 
-    if (!formData.password) {
-      newErrors.password = 'Senha é obrigatória';
-    } else if (formData.password.length < 6) {
-      newErrors.password = 'Senha deve ter pelo menos 6 caracteres';
-    }
+    if (!editingUser) {
+      if (!formData.password) {
+        newErrors.password = 'Senha é obrigatória';
+      } else if (formData.password.length < 6) {
+        newErrors.password = 'Senha deve ter pelo menos 6 caracteres';
+      }
 
-    if (formData.password !== formData.confirmPassword) {
-      newErrors.confirmPassword = 'Senhas não conferem';
+      if (formData.password !== formData.confirmPassword) {
+        newErrors.confirmPassword = 'Senhas não conferem';
+      }
+    } else if (formData.password) {
+      if (formData.password.length < 6) {
+        newErrors.password = 'Senha deve ter pelo menos 6 caracteres';
+      }
+      if (formData.password !== formData.confirmPassword) {
+        newErrors.confirmPassword = 'Senhas não conferem';
+      }
     }
 
     if (!formData.phone.trim()) {
@@ -131,47 +139,66 @@ const UserRegistration = () => {
 
     setLoading(true);
     setSubmitError('');
+    const payload = {
+      name: formData.name,
+      email: formData.email,
+      phone: formData.phone,
+      cep: formData.cep,
+      logradouro: formData.logradouro,
+      complemento: formData.complemento,
+      bairro: formData.bairro,
+      localidade: formData.localidade,
+      uf: formData.uf
+    };
+    if (formData.password) {
+      payload.password = formData.password;
+    }
     try {
-      await api.criarUsuario({
-        name: formData.name,
-        email: formData.email,
-        password: formData.password,
-        phone: formData.phone,
-        cep: formData.cep,
-        logradouro: formData.logradouro,
-        complemento: formData.complemento,
-        bairro: formData.bairro,
-        localidade: formData.localidade,
-        uf: formData.uf
-      });
+      if (editingUser) {
+        await api.atualizarUsuario(editingUser.id, payload);
+      } else {
+        await api.criarUsuario({ ...payload, password: formData.password });
+      }
       setSubmitted(true);
+      setSuccessMessage(editingUser ? 'Usuário atualizado com sucesso!' : 'Usuário cadastrado com sucesso!');
       setErrors({});
       setFormData(formInicial);
+      setEditingUser(null);
       carregarUsuarios();
       setTimeout(() => setSubmitted(false), 3000);
     } catch (err) {
-      setSubmitError(err.message || 'Erro ao cadastrar usuário');
+      setSubmitError(err.message || 'Erro ao salvar usuário');
     } finally {
       setLoading(false);
     }
   };
 
   const handleSelectUser = (user) => {
-    setSelectedUser(selectedUser && selectedUser.id === user.id ? null : user);
-  };
-
-  const handleAlterar = () => {
-    if (selectedUser) {
-      navigate('/profile', { state: { user: selectedUser } });
-    }
+    setFormData({
+      name: user.name || '',
+      email: user.email || '',
+      password: '',
+      confirmPassword: '',
+      phone: user.phone || '',
+      cep: user.cep || '',
+      logradouro: user.logradouro || '',
+      complemento: user.complemento || '',
+      bairro: user.bairro || '',
+      localidade: user.localidade || '',
+      uf: user.uf || ''
+    });
+    setEditingUser(user);
+    setErrors({});
+    setSubmitError('');
   };
 
   const handleExcluir = async () => {
-    if (!selectedUser) return;
-    if (!window.confirm(`Excluir o usuário ${selectedUser.name}?`)) return;
+    if (!editingUser) return;
+    if (!window.confirm(`Excluir o usuário ${editingUser.name}?`)) return;
     try {
-      await api.excluirUsuario(selectedUser.id);
-      setSelectedUser(null);
+      await api.excluirUsuario(editingUser.id);
+      setEditingUser(null);
+      setFormData(formInicial);
       carregarUsuarios();
     } catch (err) {
       setSubmitError(err.message || 'Erro ao excluir usuário');
@@ -179,7 +206,10 @@ const UserRegistration = () => {
   };
 
   const handleCancelar = () => {
-    setSelectedUser(null);
+    setEditingUser(null);
+    setFormData(formInicial);
+    setErrors({});
+    setSubmitError('');
   };
 
   return (
@@ -188,12 +218,27 @@ const UserRegistration = () => {
         <div className="col-md-8">
           <div className="card shadow">
             <div className="card-header bg-primary text-white">
-              <h3 className="card-title mb-0">Cadastro de Usuário</h3>
+              <h3 className="card-title mb-0">
+                {editingUser ? `Editar Usuário: ${editingUser.name}` : 'Cadastro de Usuário'}
+              </h3>
             </div>
             <div className="card-body">
+              {editingUser && (
+                <div className="alert alert-warning d-flex align-items-center justify-content-between" role="alert">
+                  <span>Você está editando <strong>{editingUser.name}</strong>. Altere os campos e salve, ou cancele para voltar ao cadastro.</span>
+                  <div className="d-flex gap-2">
+                    <button type="button" className="btn btn-danger btn-sm" onClick={handleExcluir}>
+                      Excluir
+                    </button>
+                    <button type="button" className="btn btn-secondary btn-sm" onClick={handleCancelar}>
+                      Cancelar
+                    </button>
+                  </div>
+                </div>
+              )}
               {submitted && (
                 <div className="alert alert-success" role="alert">
-                  Usuário cadastrado com sucesso!
+                  {successMessage}
                 </div>
               )}
               {submitError && (
@@ -233,7 +278,9 @@ const UserRegistration = () => {
 
                 <div className="row">
                   <div className="col-md-6 mb-3">
-                    <label htmlFor="password" className="form-label">Senha</label>
+                    <label htmlFor="password" className="form-label">
+                      Senha{editingUser && <small className="text-muted"> (deixe em branco para manter)</small>}
+                    </label>
                     <input
                       type="password"
                       className={`form-control ${errors.password ? 'is-invalid' : ''}`}
@@ -241,13 +288,15 @@ const UserRegistration = () => {
                       name="password"
                       value={formData.password}
                       onChange={handleChange}
-                      placeholder="Digite sua senha"
+                      placeholder={editingUser ? 'Nova senha (opcional)' : 'Digite sua senha'}
                     />
                     {errors.password && <div className="invalid-feedback">{errors.password}</div>}
                   </div>
 
                   <div className="col-md-6 mb-3">
-                    <label htmlFor="confirmPassword" className="form-label">Confirmar Senha</label>
+                    <label htmlFor="confirmPassword" className="form-label">
+                      Confirmar Senha{editingUser && <small className="text-muted"> (se alterar)</small>}
+                    </label>
                     <input
                       type="password"
                       className={`form-control ${errors.confirmPassword ? 'is-invalid' : ''}`}
@@ -255,7 +304,7 @@ const UserRegistration = () => {
                       name="confirmPassword"
                       value={formData.confirmPassword}
                       onChange={handleChange}
-                      placeholder="Confirme sua senha"
+                      placeholder={editingUser ? 'Confirme a nova senha' : 'Confirme sua senha'}
                     />
                     {errors.confirmPassword && <div className="invalid-feedback">{errors.confirmPassword}</div>}
                   </div>
@@ -378,7 +427,7 @@ const UserRegistration = () => {
 
                 <div className="d-grid gap-2">
                   <button type="submit" className="btn btn-primary btn-lg" disabled={loading}>
-                    {loading ? 'Cadastrando...' : 'Cadastrar'}
+                    {loading ? 'Salvando...' : editingUser ? 'Salvar Alterações' : 'Cadastrar'}
                   </button>
                 </div>
               </form>
@@ -392,7 +441,7 @@ const UserRegistration = () => {
           <div className="card shadow">
             <div className="card-header bg-secondary text-white d-flex justify-content-between align-items-center">
               <h5 className="card-title mb-0">Usuários Cadastrados</h5>
-              <small>Clique em uma linha para selecionar</small>
+              <small>Clique em uma linha para carregar no formulário</small>
             </div>
             <div className="card-body p-0">
               {loadingUsers ? (
@@ -417,7 +466,7 @@ const UserRegistration = () => {
                           key={user.id}
                           onClick={() => handleSelectUser(user)}
                           style={{ cursor: 'pointer' }}
-                          className={selectedUser && selectedUser.id === user.id ? 'table-primary' : ''}
+                          className={editingUser && editingUser.id === user.id ? 'table-primary' : ''}
                         >
                           <td>{user.name}</td>
                           <td>{user.email}</td>
@@ -431,22 +480,6 @@ const UserRegistration = () => {
                 </div>
               )}
             </div>
-            {selectedUser && (
-              <div className="card-footer d-flex align-items-center gap-2">
-                <span className="text-muted me-auto">
-                  Selecionado: <strong>{selectedUser.name}</strong> ({selectedUser.email})
-                </span>
-                <button className="btn btn-warning btn-sm" onClick={handleAlterar}>
-                  Alterar
-                </button>
-                <button className="btn btn-danger btn-sm" onClick={handleExcluir}>
-                  Excluir
-                </button>
-                <button className="btn btn-secondary btn-sm" onClick={handleCancelar}>
-                  Cancelar
-                </button>
-              </div>
-            )}
           </div>
         </div>
       </div>
