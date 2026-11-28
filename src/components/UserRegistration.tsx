@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import 'bootstrap/dist/css/bootstrap.min.css';
+import { api } from '../api';
 
 const UserRegistration = () => {
   const [formData, setFormData] = useState({
@@ -8,11 +9,15 @@ const UserRegistration = () => {
     password: '',
     confirmPassword: '',
     phone: '',
-    address: ''
+    cep: ''
   });
 
+  const [endereco, setEndereco] = useState(null);
+  const [buscandoCep, setBuscandoCep] = useState(false);
   const [errors, setErrors] = useState({});
   const [submitted, setSubmitted] = useState(false);
+  const [submitError, setSubmitError] = useState('');
+  const [loading, setLoading] = useState(false);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -20,75 +25,99 @@ const UserRegistration = () => {
       ...formData,
       [name]: value
     });
+    if (name === 'cep') {
+      setEndereco(null);
+    }
+  };
+
+  const buscarEndereco = async () => {
+    const cep = formData.cep.replace(/\D/g, '');
+    if (cep.length !== 8) {
+      setErrors({ ...errors, cep: 'CEP deve ter 8 dígitos' });
+      return;
+    }
+    setBuscandoCep(true);
+    setErrors({ ...errors, cep: undefined });
+    try {
+      const data = await api.buscarCep(cep);
+      setEndereco(data);
+    } catch {
+      setEndereco(null);
+      setErrors({ ...errors, cep: 'CEP não encontrado' });
+    } finally {
+      setBuscandoCep(false);
+    }
   };
 
   const validateForm = () => {
     const newErrors = {};
-    
+
     if (!formData.name.trim()) {
       newErrors.name = 'Nome é obrigatório';
     }
-    
+
     if (!formData.email.trim()) {
       newErrors.email = 'Email é obrigatório';
     } else if (!/\S+@\S+\.\S+/.test(formData.email)) {
       newErrors.email = 'Email inválido';
     }
-    
+
     if (!formData.password) {
       newErrors.password = 'Senha é obrigatória';
     } else if (formData.password.length < 6) {
       newErrors.password = 'Senha deve ter pelo menos 6 caracteres';
     }
-    
+
     if (formData.password !== formData.confirmPassword) {
       newErrors.confirmPassword = 'Senhas não conferem';
     }
-    
+
     if (!formData.phone.trim()) {
       newErrors.phone = 'Telefone é obrigatório';
     }
-    
-    if (!formData.address.trim()) {
-      newErrors.address = 'Endereço é obrigatório';
+
+    if (formData.cep.replace(/\D/g, '').length !== 8) {
+      newErrors.cep = 'CEP inválido';
     }
-    
+
     return newErrors;
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     const validationErrors = validateForm();
-    
-    if (Object.keys(validationErrors).length === 0) {
-      // Aqui você pode adicionar a lógica para enviar os dados para uma API
-      console.log('Dados do formulário:', formData);
+
+    if (Object.keys(validationErrors).length > 0) {
+      setErrors(validationErrors);
+      return;
+    }
+
+    setLoading(true);
+    setSubmitError('');
+    try {
+      await api.criarUsuario({
+        name: formData.name,
+        email: formData.email,
+        password: formData.password,
+        phone: formData.phone,
+        cep: formData.cep
+      });
       setSubmitted(true);
       setErrors({});
-      
-      // Simular salvamento no localStorage
-      const users = JSON.parse(localStorage.getItem('users') || '[]');
-      const newUser = {
-        id: Date.now(),
-        ...formData,
-        createdAt: new Date().toISOString()
-      };
-      users.push(newUser);
-      localStorage.setItem('users', JSON.stringify(users));
-      
-      // Limpar formulário
+      setEndereco(null);
       setFormData({
         name: '',
         email: '',
         password: '',
         confirmPassword: '',
         phone: '',
-        address: ''
+        cep: ''
       });
-      
       setTimeout(() => setSubmitted(false), 3000);
-    } else {
-      setErrors(validationErrors);
+    } catch (err) {
+      setSubmitError(err.message || 'Erro ao cadastrar usuário');
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -106,7 +135,12 @@ const UserRegistration = () => {
                   Usuário cadastrado com sucesso!
                 </div>
               )}
-              
+              {submitError && (
+                <div className="alert alert-danger" role="alert">
+                  {submitError}
+                </div>
+              )}
+
               <form onSubmit={handleSubmit}>
                 <div className="mb-3">
                   <label htmlFor="name" className="form-label">Nome Completo</label>
@@ -166,37 +200,64 @@ const UserRegistration = () => {
                   </div>
                 </div>
 
-                <div className="mb-3">
-                  <label htmlFor="phone" className="form-label">Telefone</label>
-                  <input
-                    type="tel"
-                    className={`form-control ${errors.phone ? 'is-invalid' : ''}`}
-                    id="phone"
-                    name="phone"
-                    value={formData.phone}
-                    onChange={handleChange}
-                    placeholder="Digite seu telefone"
-                  />
-                  {errors.phone && <div className="invalid-feedback">{errors.phone}</div>}
+                <div className="row">
+                  <div className="col-md-6 mb-3">
+                    <label htmlFor="phone" className="form-label">Telefone</label>
+                    <input
+                      type="tel"
+                      className={`form-control ${errors.phone ? 'is-invalid' : ''}`}
+                      id="phone"
+                      name="phone"
+                      value={formData.phone}
+                      onChange={handleChange}
+                      placeholder="Digite seu telefone"
+                    />
+                    {errors.phone && <div className="invalid-feedback">{errors.phone}</div>}
+                  </div>
+
+                  <div className="col-md-6 mb-3">
+                    <label htmlFor="cep" className="form-label">CEP</label>
+                    <div className="input-group">
+                      <input
+                        type="text"
+                        className={`form-control ${errors.cep ? 'is-invalid' : ''}`}
+                        id="cep"
+                        name="cep"
+                        value={formData.cep}
+                        onChange={handleChange}
+                        onBlur={buscarEndereco}
+                        placeholder="Digite o CEP"
+                      />
+                      <button
+                        className="btn btn-outline-secondary"
+                        type="button"
+                        onClick={buscarEndereco}
+                        disabled={buscandoCep}
+                      >
+                        {buscandoCep ? 'Buscando...' : 'Buscar'}
+                      </button>
+                    </div>
+                    {errors.cep && <div className="invalid-feedback d-block">{errors.cep}</div>}
+                  </div>
                 </div>
 
-                <div className="mb-3">
-                  <label htmlFor="address" className="form-label">Endereço</label>
-                  <textarea
-                    className={`form-control ${errors.address ? 'is-invalid' : ''}`}
-                    id="address"
-                    name="address"
-                    value={formData.address}
-                    onChange={handleChange}
-                    rows="3"
-                    placeholder="Digite seu endereço completo"
-                  ></textarea>
-                  {errors.address && <div className="invalid-feedback">{errors.address}</div>}
-                </div>
+                {endereco && (
+                  <div className="mb-3">
+                    <label className="form-label">Endereço encontrado</label>
+                    <div className="alert alert-info mb-0">
+                      <strong>{endereco.logradouro}</strong>
+                      {endereco.complemento && `, ${endereco.complemento}`}
+                      <br />
+                      {endereco.bairro} - {endereco.localidade}/{endereco.uf}
+                      <br />
+                      <small>CEP {endereco.cep}</small>
+                    </div>
+                  </div>
+                )}
 
                 <div className="d-grid gap-2">
-                  <button type="submit" className="btn btn-primary btn-lg">
-                    Cadastrar
+                  <button type="submit" className="btn btn-primary btn-lg" disabled={loading}>
+                    {loading ? 'Cadastrando...' : 'Cadastrar'}
                   </button>
                 </div>
               </form>

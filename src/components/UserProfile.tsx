@@ -1,22 +1,26 @@
 import React, { useState, useEffect } from 'react';
 import 'bootstrap/dist/css/bootstrap.min.css';
+import { api } from '../api';
 
 const UserProfile = () => {
   const [users, setUsers] = useState([]);
   const [selectedUser, setSelectedUser] = useState(null);
   const [editing, setEditing] = useState(false);
   const [editFormData, setEditFormData] = useState({});
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
   useEffect(() => {
-    // Carregar usuários do localStorage
-    const storedUsers = JSON.parse(localStorage.getItem('users') || '[]');
-    setUsers(storedUsers);
-    
-    // Selecionar o último usuário cadastrado por padrão
-    if (storedUsers.length > 0) {
-      setSelectedUser(storedUsers[storedUsers.length - 1]);
-      setEditFormData(storedUsers[storedUsers.length - 1]);
-    }
+    api.listarUsuarios()
+      .then((data) => {
+        setUsers(data);
+        if (data.length > 0) {
+          setSelectedUser(data[data.length - 1]);
+          setEditFormData(data[data.length - 1]);
+        }
+      })
+      .catch((err) => setError(err.message || 'Erro ao carregar usuários'))
+      .finally(() => setLoading(false));
   }, []);
 
   const handleUserSelect = (userId) => {
@@ -34,15 +38,24 @@ const UserProfile = () => {
     });
   };
 
-  const handleSaveEdit = () => {
-    const updatedUsers = users.map(user => 
-      user.id === selectedUser.id ? { ...user, ...editFormData } : user
-    );
-    
-    setUsers(updatedUsers);
-    setSelectedUser(editFormData);
-    localStorage.setItem('users', JSON.stringify(updatedUsers));
-    setEditing(false);
+  const handleSaveEdit = async () => {
+    try {
+      const atualizado = await api.atualizarUsuario(selectedUser.id, {
+        name: editFormData.name,
+        email: editFormData.email,
+        password: editFormData.password || null,
+        phone: editFormData.phone,
+        cep: editFormData.cep
+      });
+      const updatedUsers = users.map(user =>
+        user.id === selectedUser.id ? atualizado : user
+      );
+      setUsers(updatedUsers);
+      setSelectedUser(atualizado);
+      setEditing(false);
+    } catch (err) {
+      setError(err.message || 'Erro ao salvar usuário');
+    }
   };
 
   const handleCancelEdit = () => {
@@ -50,21 +63,31 @@ const UserProfile = () => {
     setEditing(false);
   };
 
-  const handleDeleteUser = (userId) => {
+  const handleDeleteUser = async (userId) => {
     if (window.confirm('Tem certeza que deseja excluir este usuário?')) {
-      const updatedUsers = users.filter(user => user.id !== userId);
-      setUsers(updatedUsers);
-      localStorage.setItem('users', JSON.stringify(updatedUsers));
-      
-      if (selectedUser && selectedUser.id === userId) {
-        setSelectedUser(updatedUsers.length > 0 ? updatedUsers[updatedUsers.length - 1] : null);
-        setEditFormData(updatedUsers.length > 0 ? updatedUsers[updatedUsers.length - 1] : {});
+      try {
+        await api.excluirUsuario(userId);
+        const updatedUsers = users.filter(user => user.id !== userId);
+        setUsers(updatedUsers);
+
+        if (selectedUser && selectedUser.id === userId) {
+          setSelectedUser(updatedUsers.length > 0 ? updatedUsers[updatedUsers.length - 1] : null);
+          setEditFormData(updatedUsers.length > 0 ? updatedUsers[updatedUsers.length - 1] : {});
+        }
+      } catch (err) {
+        setError(err.message || 'Erro ao excluir usuário');
       }
     }
   };
 
   return (
     <div className="container mt-5">
+      {error && (
+        <div className="alert alert-danger" role="alert">
+          {error}
+          <button className="btn-close float-end" onClick={() => setError('')}></button>
+        </div>
+      )}
       <div className="row">
         <div className="col-md-4">
           <div className="card shadow">
@@ -72,7 +95,11 @@ const UserProfile = () => {
               <h5 className="card-title mb-0">Usuários Cadastrados</h5>
             </div>
             <div className="card-body p-0">
-              {users.length === 0 ? (
+              {loading ? (
+                <div className="p-3 text-center text-muted">
+                  Carregando...
+                </div>
+              ) : users.length === 0 ? (
                 <div className="p-3 text-center text-muted">
                   Nenhum usuário cadastrado
                 </div>
@@ -153,15 +180,17 @@ const UserProfile = () => {
                     </div>
 
                     <div className="mb-3">
-                      <label htmlFor="editAddress" className="form-label">Endereço</label>
-                      <textarea
+                      <label htmlFor="editCep" className="form-label">CEP</label>
+                      <input
+                        type="text"
                         className="form-control"
-                        id="editAddress"
-                        name="address"
-                        value={editFormData.address || ''}
+                        id="editCep"
+                        name="cep"
+                        value={editFormData.cep || ''}
                         onChange={handleEditChange}
-                        rows="3"
-                      ></textarea>
+                        placeholder="Digite o CEP para buscar o endereço"
+                      />
+                      <small className="text-muted">Ao salvar com um novo CEP, o endereço é atualizado automaticamente</small>
                     </div>
 
                     <div className="d-flex gap-2">
@@ -206,7 +235,7 @@ const UserProfile = () => {
 
                     <div className="mb-3">
                       <strong>Endereço:</strong>
-                      <p className="mb-0">{selectedUser.address}</p>
+                      <p className="mb-0">{selectedUser.endereco || 'Não informado'}</p>
                     </div>
 
                     <div className="mt-4">
