@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import 'bootstrap/dist/css/bootstrap.min.css';
 import { api } from '../api';
 
@@ -23,6 +24,21 @@ const UserRegistration = () => {
   const [submitted, setSubmitted] = useState(false);
   const [submitError, setSubmitError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [users, setUsers] = useState([]);
+  const [selectedUser, setSelectedUser] = useState(null);
+  const [loadingUsers, setLoadingUsers] = useState(true);
+  const navigate = useNavigate();
+
+  const carregarUsuarios = () => {
+    api.listarUsuarios()
+      .then(setUsers)
+      .catch(() => setUsers([]))
+      .finally(() => setLoadingUsers(false));
+  };
+
+  useEffect(() => {
+    carregarUsuarios();
+  }, []);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -131,12 +147,39 @@ const UserRegistration = () => {
       setSubmitted(true);
       setErrors({});
       setFormData(formInicial);
+      carregarUsuarios();
       setTimeout(() => setSubmitted(false), 3000);
     } catch (err) {
       setSubmitError(err.message || 'Erro ao cadastrar usuário');
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleSelectUser = (user) => {
+    setSelectedUser(selectedUser && selectedUser.id === user.id ? null : user);
+  };
+
+  const handleAlterar = () => {
+    if (selectedUser) {
+      navigate('/profile', { state: { user: selectedUser } });
+    }
+  };
+
+  const handleExcluir = async () => {
+    if (!selectedUser) return;
+    if (!window.confirm(`Excluir o usuário ${selectedUser.name}?`)) return;
+    try {
+      await api.excluirUsuario(selectedUser.id);
+      setSelectedUser(null);
+      carregarUsuarios();
+    } catch (err) {
+      setSubmitError(err.message || 'Erro ao excluir usuário');
+    }
+  };
+
+  const handleCancelar = () => {
+    setSelectedUser(null);
   };
 
   return (
@@ -340,6 +383,70 @@ const UserRegistration = () => {
                 </div>
               </form>
             </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="row justify-content-center mt-4">
+        <div className="col-md-10">
+          <div className="card shadow">
+            <div className="card-header bg-secondary text-white d-flex justify-content-between align-items-center">
+              <h5 className="card-title mb-0">Usuários Cadastrados</h5>
+              <small>Clique em uma linha para selecionar</small>
+            </div>
+            <div className="card-body p-0">
+              {loadingUsers ? (
+                <div className="p-3 text-center text-muted">Carregando...</div>
+              ) : users.length === 0 ? (
+                <div className="p-3 text-center text-muted">Nenhum usuário cadastrado</div>
+              ) : (
+                <div className="table-responsive">
+                  <table className="table table-hover table-striped mb-0">
+                    <thead className="table-light">
+                      <tr>
+                        <th>Nome</th>
+                        <th>Email</th>
+                        <th>Telefone</th>
+                        <th>Cidade/UF</th>
+                        <th>Cadastro</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {users.map(user => (
+                        <tr
+                          key={user.id}
+                          onClick={() => handleSelectUser(user)}
+                          style={{ cursor: 'pointer' }}
+                          className={selectedUser && selectedUser.id === user.id ? 'table-primary' : ''}
+                        >
+                          <td>{user.name}</td>
+                          <td>{user.email}</td>
+                          <td>{user.phone}</td>
+                          <td>{user.localidade}/{user.uf}</td>
+                          <td>{new Date(user.createdAt).toLocaleDateString()}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+            {selectedUser && (
+              <div className="card-footer d-flex align-items-center gap-2">
+                <span className="text-muted me-auto">
+                  Selecionado: <strong>{selectedUser.name}</strong> ({selectedUser.email})
+                </span>
+                <button className="btn btn-warning btn-sm" onClick={handleAlterar}>
+                  Alterar
+                </button>
+                <button className="btn btn-danger btn-sm" onClick={handleExcluir}>
+                  Excluir
+                </button>
+                <button className="btn btn-secondary btn-sm" onClick={handleCancelar}>
+                  Cancelar
+                </button>
+              </div>
+            )}
           </div>
         </div>
       </div>

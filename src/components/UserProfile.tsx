@@ -1,8 +1,10 @@
 import React, { useState, useEffect } from 'react';
+import { useLocation } from 'react-router-dom';
 import 'bootstrap/dist/css/bootstrap.min.css';
 import { api } from '../api';
 
 const UserProfile = () => {
+  const location = useLocation();
   const [users, setUsers] = useState([]);
   const [selectedUser, setSelectedUser] = useState(null);
   const [editing, setEditing] = useState(false);
@@ -14,9 +16,13 @@ const UserProfile = () => {
     api.listarUsuarios()
       .then((data) => {
         setUsers(data);
-        if (data.length > 0) {
-          setSelectedUser(data[data.length - 1]);
-          setEditFormData(data[data.length - 1]);
+        const preSelecionado = location.state?.user;
+        const inicial = preSelecionado && data.find(u => u.id === preSelecionado.id)
+          ? preSelecionado
+          : data[data.length - 1];
+        if (inicial) {
+          setSelectedUser(inicial);
+          setEditFormData(inicial);
         }
       })
       .catch((err) => setError(err.message || 'Erro ao carregar usuários'))
