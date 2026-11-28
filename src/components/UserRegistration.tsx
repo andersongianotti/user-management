@@ -3,16 +3,21 @@ import 'bootstrap/dist/css/bootstrap.min.css';
 import { api } from '../api';
 
 const UserRegistration = () => {
-  const [formData, setFormData] = useState({
+  const formInicial = {
     name: '',
     email: '',
     password: '',
     confirmPassword: '',
     phone: '',
-    cep: ''
-  });
+    cep: '',
+    logradouro: '',
+    complemento: '',
+    bairro: '',
+    localidade: '',
+    uf: ''
+  };
 
-  const [endereco, setEndereco] = useState(null);
+  const [formData, setFormData] = useState(formInicial);
   const [buscandoCep, setBuscandoCep] = useState(false);
   const [errors, setErrors] = useState({});
   const [submitted, setSubmitted] = useState(false);
@@ -25,9 +30,6 @@ const UserRegistration = () => {
       ...formData,
       [name]: value
     });
-    if (name === 'cep') {
-      setEndereco(null);
-    }
   };
 
   const buscarEndereco = async () => {
@@ -40,9 +42,16 @@ const UserRegistration = () => {
     setErrors({ ...errors, cep: undefined });
     try {
       const data = await api.buscarCep(cep);
-      setEndereco(data);
+      setFormData({
+        ...formData,
+        cep,
+        logradouro: data.logradouro || '',
+        complemento: data.complemento || '',
+        bairro: data.bairro || '',
+        localidade: data.localidade || '',
+        uf: data.uf || ''
+      });
     } catch {
-      setEndereco(null);
       setErrors({ ...errors, cep: 'CEP não encontrado' });
     } finally {
       setBuscandoCep(false);
@@ -80,6 +89,18 @@ const UserRegistration = () => {
       newErrors.cep = 'CEP inválido';
     }
 
+    if (!formData.logradouro.trim()) {
+      newErrors.logradouro = 'Rua é obrigatória';
+    }
+
+    if (!formData.localidade.trim()) {
+      newErrors.localidade = 'Cidade é obrigatória';
+    }
+
+    if (!formData.uf.trim()) {
+      newErrors.uf = 'UF é obrigatória';
+    }
+
     return newErrors;
   };
 
@@ -100,19 +121,16 @@ const UserRegistration = () => {
         email: formData.email,
         password: formData.password,
         phone: formData.phone,
-        cep: formData.cep
+        cep: formData.cep,
+        logradouro: formData.logradouro,
+        complemento: formData.complemento,
+        bairro: formData.bairro,
+        localidade: formData.localidade,
+        uf: formData.uf
       });
       setSubmitted(true);
       setErrors({});
-      setEndereco(null);
-      setFormData({
-        name: '',
-        email: '',
-        password: '',
-        confirmPassword: '',
-        phone: '',
-        cep: ''
-      });
+      setFormData(formInicial);
       setTimeout(() => setSubmitted(false), 3000);
     } catch (err) {
       setSubmitError(err.message || 'Erro ao cadastrar usuário');
@@ -200,22 +218,24 @@ const UserRegistration = () => {
                   </div>
                 </div>
 
-                <div className="row">
-                  <div className="col-md-6 mb-3">
-                    <label htmlFor="phone" className="form-label">Telefone</label>
-                    <input
-                      type="tel"
-                      className={`form-control ${errors.phone ? 'is-invalid' : ''}`}
-                      id="phone"
-                      name="phone"
-                      value={formData.phone}
-                      onChange={handleChange}
-                      placeholder="Digite seu telefone"
-                    />
-                    {errors.phone && <div className="invalid-feedback">{errors.phone}</div>}
-                  </div>
+                <div className="mb-3">
+                  <label htmlFor="phone" className="form-label">Telefone</label>
+                  <input
+                    type="tel"
+                    className={`form-control ${errors.phone ? 'is-invalid' : ''}`}
+                    id="phone"
+                    name="phone"
+                    value={formData.phone}
+                    onChange={handleChange}
+                    placeholder="Digite seu telefone"
+                  />
+                  {errors.phone && <div className="invalid-feedback">{errors.phone}</div>}
+                </div>
 
-                  <div className="col-md-6 mb-3">
+                <h5 className="mt-4 mb-3">Endereço</h5>
+
+                <div className="row">
+                  <div className="col-md-4 mb-3">
                     <label htmlFor="cep" className="form-label">CEP</label>
                     <div className="input-group">
                       <input
@@ -225,8 +245,7 @@ const UserRegistration = () => {
                         name="cep"
                         value={formData.cep}
                         onChange={handleChange}
-                        onBlur={buscarEndereco}
-                        placeholder="Digite o CEP"
+                        placeholder="00000-000"
                       />
                       <button
                         className="btn btn-outline-secondary"
@@ -239,21 +258,80 @@ const UserRegistration = () => {
                     </div>
                     {errors.cep && <div className="invalid-feedback d-block">{errors.cep}</div>}
                   </div>
+
+                  <div className="col-md-8 mb-3">
+                    <label htmlFor="logradouro" className="form-label">Rua / Logradouro</label>
+                    <input
+                      type="text"
+                      className={`form-control ${errors.logradouro ? 'is-invalid' : ''}`}
+                      id="logradouro"
+                      name="logradouro"
+                      value={formData.logradouro}
+                      onChange={handleChange}
+                      placeholder="Preenchido pelo CEP"
+                    />
+                    {errors.logradouro && <div className="invalid-feedback">{errors.logradouro}</div>}
+                  </div>
                 </div>
 
-                {endereco && (
-                  <div className="mb-3">
-                    <label className="form-label">Endereço encontrado</label>
-                    <div className="alert alert-info mb-0">
-                      <strong>{endereco.logradouro}</strong>
-                      {endereco.complemento && `, ${endereco.complemento}`}
-                      <br />
-                      {endereco.bairro} - {endereco.localidade}/{endereco.uf}
-                      <br />
-                      <small>CEP {endereco.cep}</small>
-                    </div>
+                <div className="row">
+                  <div className="col-md-6 mb-3">
+                    <label htmlFor="complemento" className="form-label">Complemento</label>
+                    <input
+                      type="text"
+                      className="form-control"
+                      id="complemento"
+                      name="complemento"
+                      value={formData.complemento}
+                      onChange={handleChange}
+                      placeholder="Apto, bloco, etc."
+                    />
                   </div>
-                )}
+
+                  <div className="col-md-6 mb-3">
+                    <label htmlFor="bairro" className="form-label">Bairro</label>
+                    <input
+                      type="text"
+                      className="form-control"
+                      id="bairro"
+                      name="bairro"
+                      value={formData.bairro}
+                      onChange={handleChange}
+                      placeholder="Preenchido pelo CEP"
+                    />
+                  </div>
+                </div>
+
+                <div className="row">
+                  <div className="col-md-8 mb-3">
+                    <label htmlFor="localidade" className="form-label">Cidade</label>
+                    <input
+                      type="text"
+                      className={`form-control ${errors.localidade ? 'is-invalid' : ''}`}
+                      id="localidade"
+                      name="localidade"
+                      value={formData.localidade}
+                      onChange={handleChange}
+                      placeholder="Preenchido pelo CEP"
+                    />
+                    {errors.localidade && <div className="invalid-feedback">{errors.localidade}</div>}
+                  </div>
+
+                  <div className="col-md-4 mb-3">
+                    <label htmlFor="uf" className="form-label">UF</label>
+                    <input
+                      type="text"
+                      className={`form-control ${errors.uf ? 'is-invalid' : ''}`}
+                      id="uf"
+                      name="uf"
+                      value={formData.uf}
+                      onChange={handleChange}
+                      maxLength={2}
+                      placeholder="SP"
+                    />
+                    {errors.uf && <div className="invalid-feedback">{errors.uf}</div>}
+                  </div>
+                </div>
 
                 <div className="d-grid gap-2">
                   <button type="submit" className="btn btn-primary btn-lg" disabled={loading}>

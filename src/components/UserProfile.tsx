@@ -45,7 +45,12 @@ const UserProfile = () => {
         email: editFormData.email,
         password: editFormData.password || null,
         phone: editFormData.phone,
-        cep: editFormData.cep
+        cep: editFormData.cep,
+        logradouro: editFormData.logradouro,
+        complemento: editFormData.complemento,
+        bairro: editFormData.bairro,
+        localidade: editFormData.localidade,
+        uf: editFormData.uf
       });
       const updatedUsers = users.map(user =>
         user.id === selectedUser.id ? atualizado : user
@@ -179,18 +184,85 @@ const UserProfile = () => {
                       />
                     </div>
 
-                    <div className="mb-3">
-                      <label htmlFor="editCep" className="form-label">CEP</label>
-                      <input
-                        type="text"
-                        className="form-control"
-                        id="editCep"
-                        name="cep"
-                        value={editFormData.cep || ''}
-                        onChange={handleEditChange}
-                        placeholder="Digite o CEP para buscar o endereço"
-                      />
-                      <small className="text-muted">Ao salvar com um novo CEP, o endereço é atualizado automaticamente</small>
+                    <h6 className="mt-3 mb-2">Endereço</h6>
+
+                    <div className="row">
+                      <div className="col-md-4 mb-3">
+                        <label htmlFor="editCep" className="form-label">CEP</label>
+                        <input
+                          type="text"
+                          className="form-control"
+                          id="editCep"
+                          name="cep"
+                          value={editFormData.cep || ''}
+                          onChange={handleEditChange}
+                        />
+                      </div>
+
+                      <div className="col-md-8 mb-3">
+                        <label htmlFor="editLogradouro" className="form-label">Rua / Logradouro</label>
+                        <input
+                          type="text"
+                          className="form-control"
+                          id="editLogradouro"
+                          name="logradouro"
+                          value={editFormData.logradouro || ''}
+                          onChange={handleEditChange}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="row">
+                      <div className="col-md-6 mb-3">
+                        <label htmlFor="editComplemento" className="form-label">Complemento</label>
+                        <input
+                          type="text"
+                          className="form-control"
+                          id="editComplemento"
+                          name="complemento"
+                          value={editFormData.complemento || ''}
+                          onChange={handleEditChange}
+                        />
+                      </div>
+
+                      <div className="col-md-6 mb-3">
+                        <label htmlFor="editBairro" className="form-label">Bairro</label>
+                        <input
+                          type="text"
+                          className="form-control"
+                          id="editBairro"
+                          name="bairro"
+                          value={editFormData.bairro || ''}
+                          onChange={handleEditChange}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="row">
+                      <div className="col-md-8 mb-3">
+                        <label htmlFor="editLocalidade" className="form-label">Cidade</label>
+                        <input
+                          type="text"
+                          className="form-control"
+                          id="editLocalidade"
+                          name="localidade"
+                          value={editFormData.localidade || ''}
+                          onChange={handleEditChange}
+                        />
+                      </div>
+
+                      <div className="col-md-4 mb-3">
+                        <label htmlFor="editUf" className="form-label">UF</label>
+                        <input
+                          type="text"
+                          className="form-control"
+                          id="editUf"
+                          name="uf"
+                          value={editFormData.uf || ''}
+                          onChange={handleEditChange}
+                          maxLength={2}
+                        />
+                      </div>
                     </div>
 
                     <div className="d-flex gap-2">
