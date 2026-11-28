@@ -245,11 +245,18 @@ const UserRegistration = () => {
       || user.localidade?.toLowerCase().includes(termo);
   });
 
+  const hoje = new Date().toDateString();
+  const stats = {
+    total: users.length,
+    hoje: users.filter(u => u.createdAt && new Date(u.createdAt).toDateString() === hoje).length,
+    estados: new Set(users.map(u => u.uf).filter(Boolean)).size
+  };
+
   return (
     <div className="container-fluid px-4 py-4">
       <div className="row g-4">
         <div className="col-lg-5">
-          <div className="card shadow h-100">
+          <div className="card shadow h-100 dashboard-card">
             <div className="card-header bg-primary text-white">
               <h3 className="card-title mb-0">
                 {editingUser ? `Editar Usuário: ${editingUser.name}` : 'Cadastro de Usuário'}
@@ -458,7 +465,28 @@ const UserRegistration = () => {
         </div>
 
         <div className="col-lg-7">
-          <div className="card shadow h-100 d-flex flex-column">
+          <div className="row g-3 mb-3">
+            <div className="col-4">
+              <div className="stat-card">
+                <div className="stat-value">{stats.total}</div>
+                <div className="stat-label">Total de usuários</div>
+              </div>
+            </div>
+            <div className="col-4">
+              <div className="stat-card">
+                <div className="stat-value text-success">{stats.hoje}</div>
+                <div className="stat-label">Cadastrados hoje</div>
+              </div>
+            </div>
+            <div className="col-4">
+              <div className="stat-card">
+                <div className="stat-value text-primary">{stats.estados}</div>
+                <div className="stat-label">Estados (UF)</div>
+              </div>
+            </div>
+          </div>
+
+          <div className="card shadow h-100 d-flex flex-column dashboard-card">
             <div className="card-header bg-secondary text-white">
               <div className="d-flex justify-content-between align-items-center">
                 <h5 className="card-title mb-0">Usuários Cadastrados</h5>
@@ -502,7 +530,8 @@ const UserRegistration = () => {
                         </td>
                         <td>{user.email}</td>
                         <td>
-                          {user.localidade}/{user.uf}
+                          {user.localidade}
+                          {user.uf && <span className="uf-badge ms-2">{user.uf}</span>}
                         </td>
                         <td className="text-end">
                           <button
